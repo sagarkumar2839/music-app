@@ -1,6 +1,5 @@
-import { createContext , useRef, useState } from "react";
-import { songsData } from "../assets/assets";
-import { useEffect } from "react";
+import { createContext , useRef, useState, useEffect } from "react";
+import axios from "axios";
 
 export const PlayerContext = createContext();
 
@@ -10,6 +9,10 @@ const PlayerContextProvider = (props) => {
     const seekBg = useRef();
     const seekBar = useRef();
 
+    const url = "http://localhost:4000";
+
+    const [songsData,setSongsData] = useState([]);
+    const [albumsData,setAlbumsData] = useState([]);
     const [track,setTrack] = useState(songsData[0]);
     const [playStatus,setplayStatus] = useState(false);
     const [time,setTime] = useState({
@@ -34,29 +37,61 @@ const PlayerContextProvider = (props) => {
     }
 
     const playWidthId = async (id) => {
-        await setTrack(songsData[id]);
+        await songsData.find((item) => {
+            if (item._id === id) {
+                setTrack(item);
+            }
+        });
+
         await audioRef.current.play();
         setplayStatus(true);
     };
 
     const previous = async () => {
-        if (track.id > 0) {
-            await setTrack(songsData[track.id - 1]);
-            await audioRef.current.play();
-            setplayStatus(true);
-        }
+        
+        songsData.map(async (item, index) => {
+            if (item._id === track.id && index > 0) {
+                await setTrack(songsData[index - 1]);
+                await audioRef.current.play();
+                setplayStatus(true);
+            }
+        });
+    
     };
 
     const next = async () => {
-        if (track.id < songsData.length - 1) {
-            await setTrack(songsData[track.id + 1]);
-            await audioRef.current.play();
-            setplayStatus(true);
-        }
+        if (item._id === track.id && index < songsData.length) {
+                await setTrack(songsData[index + 1]);
+                await audioRef.current.play();
+                setplayStatus(true);
+            }
     };
 
     const seekSong = async (e) => {
         audioRef.current.currentTime = ((e.nativeEvent.offsetX / seekBg.current.offsetWidth ) * audioRef.current.duration);
+    }
+
+    const getSongsData = async () => {
+        try {
+
+            const response = await axios.get(`${url}/api/song/list`);
+            setSongsData(response.data.songs);
+            setTrack(response.data.songs[0]);
+
+        } catch (error) {
+            console.log(error);
+        }
+    }
+
+    const getAlbumsData = async () => {
+        try {
+
+            const response = await axios.get(`${url}/api/album/list`);
+            setAlbumsData(response.data.albums);
+
+        } catch (error) {
+            console.log(error);
+        }
     }
 
     useEffect(() => {
@@ -77,6 +112,12 @@ const PlayerContextProvider = (props) => {
         }, 1000);
     },[audioRef])
 
+
+    useEffect(() => {
+        getSongsData();
+        getAlbumsData();
+    },[])
+
     const contextValue = {
         audioRef,
         seekBg,
@@ -92,7 +133,8 @@ const PlayerContextProvider = (props) => {
         playWidthId,
         previous,
         next,
-        seekSong
+        seekSong,
+        songsData,albumsData
     }
 
     return (
